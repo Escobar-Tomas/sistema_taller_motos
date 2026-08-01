@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Iniciar Sesión | Taller</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .login-box {
+            background-color: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 350px;
+            text-align: center;
+        }
+        input {
+            width: 90%;
+            padding: 10px;
+            margin: 10px 0 20px 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            width: 100%;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-box">
+    <h2 style="margin-top: 0; color: #1e293b;">Acceso al Sistema</h2>
+    <p style="color: #64748b; margin-bottom: 20px;">Ingrese sus credenciales de taller.</p>
+
+    {% if form.errors %}
+        <p style="color: #ef4444; font-size: 0.9em; font-weight: bold;">Usuario o contraseña incorrectos.</p>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div style="text-align: left;">
+            <label style="font-weight: bold; color: #475569;">Usuario:</label>
+            {{ form.username }}
+        </div>
+        <div style="text-align: left;">
+            <label style="font-weight: bold; color: #475569;">Contraseña:</label>
+            {{ form.password }}
+        </div>
+        <button type="submit">Ingresar</button>
+    </form>
+</div>
+
+</body>
+</html>

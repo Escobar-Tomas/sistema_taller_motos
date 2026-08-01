@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Sistema de Taller{% endblock %}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f1f5f9;
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+        /* Estilos de la barra de navegación superior */
+        .navbar {
+            background-color: #1e293b;
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .navbar a.logo {
+            color: white;
+            text-decoration: none;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .logout-btn {
+            background-color: #ef4444;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9em;
+            transition: background-color 0.2s;
+        }
+        .logout-btn:hover {
+            background-color: #dc2626;
+        }
+        /* Contenedor principal donde se inyectan las demás pantallas */
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BARRA DE NAVEGACIÓN -->
+    <div class="navbar">
+        <a href="{% url 'taller:lista_ordenes' %}" class="logo">🏍️ Gestión de Taller</a>
+        
+        <!-- Verificamos si hay un usuario logueado -->
+        {% if user.is_authenticated %}
+        <div class="user-menu">
+            <span style="font-size: 1.1em;">Hola, <strong style="color: #38bdf8;">{{ user.username }}</strong></span>
+            
+            <!-- Formulario seguro para cerrar sesión -->
+            <form action="{% url 'logout' %}" method="post" style="margin: 0;">
+                {% csrf_token %}
+                <button type="submit" class="logout-btn">Cerrar Sesión</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- CONTENIDO DINÁMICO -->
+    <div class="container">
+        {% block content %}
+        {% endblock %}
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Base de datos local (¡Fundamental no subirla por seguridad!)
+db.sqlite3
+
+# Carpetas de entornos virtuales
+venv/
+env/
+.venv/
+
+# Archivos de caché de Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Archivos estáticos y multimedia (útil para el futuro)
+media/
+staticfiles/
+
+# Archivos de variables de entorno (claves secretas)
+.env

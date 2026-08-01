@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Comprobante OT #{{ ot.id }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            color: #000;
+            margin: 0;
+            padding: 20px;
+        }
+        .ticket-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border-bottom: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+        .totales {
+            text-align: right;
+            font-size: 1.2em;
+            margin-top: 20px;
+            border-top: 2px solid #000;
+            padding-top: 10px;
+        }
+        /* Ocultar botones al imprimir */
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="ticket-container">
+    <div class="no-print" style="margin-bottom: 20px; text-align: right;">
+        <button onclick="window.print()" style="padding: 10px 20px; font-size: 16px; cursor: pointer;">Imprimir</button>
+        <button onclick="window.close()" style="padding: 10px 20px; font-size: 16px; cursor: pointer;">Cerrar</button>
+    </div>
+
+    <div class="header">
+        <h1>Taller de Motocicletas</h1>
+        <h2>Comprobante de Orden de Trabajo #{{ ot.id }}</h2>
+        <p>Fecha de Emisión: {% now "d/m/Y H:i" %}</p>
+    </div>
+
+    <div class="info-grid">
+        <div>
+            <p><strong>Cliente:</strong> {{ ot.moto.cliente_actual.nombre_completo }}</p>
+            <p><strong>Motocicleta:</strong> {{ ot.moto.marca_modelo }} ({{ ot.moto.dominio_patente }})</p>
+        </div>
+        <div>
+            <p><strong>Mecánico:</strong> {{ ot.mecanico_lider.nombre_completo }}</p>
+            <p><strong>Estado:</strong> {{ ot.get_estado_ot_display }}</p>
+        </div>
+    </div>
+
+    <h3>Diagnóstico / Trabajo Realizado</h3>
+    <p style="white-space: pre-line;">{{ ot.diagnostico_mecanico|default:"Sin diagnóstico cargado." }}</p>
+
+    <h3>Detalle de Conceptos</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Descripción</th>
+                <th>Tipo</th>
+                <th>Precio</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for servicio in ot.servicios.all %}
+            <tr>
+                <td>{{ servicio.descripcion_tarea }}</td>
+                <td>Mano de Obra</td>
+                <td>${{ servicio.precio_mano_obra }}</td>
+            </tr>
+            {% endfor %}
+            
+            {% for repuesto in ot.repuestos.all %}
+            <tr>
+                <td>{{ repuesto.cantidad }}x {{ repuesto.descripcion_repuesto }}</td>
+                <td>Repuesto</td>
+                <td>${{ repuesto.precio_cliente }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="totales">
+        <p><strong>Total General a Pagar:</strong> ${{ ot.total_general }}</p>
+    </div>
+</div>
+
+<script>
+    // Esto lanza el cuadro de impresión automáticamente cuando la página termina de cargar
+    window.onload = function() {
+        window.print();
+    };
+</script>
+
+</body>
+</html>

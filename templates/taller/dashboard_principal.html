@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% block title %}Panel de Control{% endblock %}
+
+{% block content %}
+<!-- BARRA DE ACCIONES Y CONTADORES COMPACTOS -->
+<div style="background-color: white; padding: 15px 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px;">
+    
+    <!-- Contadores Dinámicos -->
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; flex: 1;">
+        {% for stat in estadisticas %}
+        <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; padding: 4px 12px; border-radius: 20px; font-size: 0.85em; display: flex; align-items: center; gap: 8px;">
+            <span style="color: #475569; font-weight: bold;">{{ stat.etiqueta }}</span>
+            <span style="background-color: #3b82f6; color: white; padding: 2px 8px; border-radius: 12px; font-weight: bold; font-size: 0.9em;">{{ stat.total }}</span>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Navegación Rápida de Módulos -->
+    <div style="display: flex; gap: 10px;">
+        {% if es_admin_o_asesor or request.user.is_superuser %}
+            <a href="{% url 'taller:clientes_dashboard' %}" style="background-color: #f59e0b; color: white; text-decoration: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; font-size: 0.9em; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">👥 Clientes</a>
+            
+            <a href="{% url 'taller:motos_dashboard' %}" style="background-color: #8b5cf6; color: white; text-decoration: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; font-size: 0.9em; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">🏍️ Motos</a>
+            
+            <button onclick="abrirModalNuevaOT()" style="background-color: #10b981; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; font-size: 0.9em; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">+ Nueva Orden</button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- PANTALLA DIVIDIDA DE ÓRDENES DE TRABAJO -->
+<div style="display: flex; gap: 20px; height: calc(100vh - 200px);">
+
+    <!-- PANEL IZQUIERDO: Buscador y Tabla de Órdenes -->
+    <div style="flex: 1.2; background-color: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow-y: auto;">
+        <input type="text" id="buscadorOTs" onkeyup="filtrarTablaOT()" placeholder="🔍 Buscar por Nº OT o Patente..." style="width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; background-color: #f8fafc;">
+
+        <table style="width: 100%; border-collapse: collapse;" id="tablaOTs">
+            <thead>
+                <tr style="background-color: #f1f5f9; text-align: left;">
+                    <th style="padding: 12px; border-bottom: 2px solid #e2e8f0; color: #475569;">Nº</th>
+                    <th style="padding: 12px; border-bottom: 2px solid #e2e8f0; color: #475569;">Patente</th>
+                    <th style="padding: 12px; border-bottom: 2px solid #e2e8f0; color: #475569;">Estado</th>
+                    <th style="padding: 12px; border-bottom: 2px solid #e2e8f0; color: #475569;">Fecha Ingreso</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ot in object_list %}
+                <tr style="border-bottom: 1px solid #e2e8f0; cursor: pointer; transition: background-color 0.2s;" class="fila-ot" onclick="cargarResumenOT(event, '{{ ot.id }}')">
+                    <td style="padding: 12px; font-weight: bold; color: #0f172a;" class="ot-id">#{{ ot.id }}</td>
+                    <td style="padding: 12px; font-weight: 500;" class="ot-patente">{{ ot.moto.dominio_patente }}</td>
+                    <td style="padding: 12px;">
+                        <span style="font-size: 0.8em; padding: 4px 8px; border-radius: 12px; background-color: #e2e8f0; font-weight: 600; color: #475569;">{{ ot.get_estado_ot_display }}</span>
+                    </td>
+                    <td style="padding: 12px; font-size: 0.9em; color: #64748b;">{{ ot.fecha_ingreso|date:"d/m/Y H:i" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- PANEL DERECHO: Resumen Rápido -->
+    <div id="panelResumenOT" style="flex: 0.8; background-color: #f8fafc; padding: 25px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; display: none; flex-direction: column;">
+        
+        <div style="border-bottom: 2px solid #cbd5e1; padding-bottom: 15px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <h2 style="margin: 0 0 5px 0; color: #1e293b; font-size: 1.5em;">Orden #<span id="resOTId"></span></h2>
+                <span id="resOTEstado" style="background-color: #f59e0b; color: white; padding: 4px 8px; border-radius: 4px; font-size: 0.85em; font-weight: bold;">Estado</span>
+            </div>
+            <a id="btnAbrirPanelTrabajo" href="#" style="background-color: #3b82f6; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; text-align: center; box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3); transition: transform 0.1s;">
+                🛠️ Abrir Panel de Trabajo
+            </a>
+        </div>
+
+        <div style="font-size: 1.05em; color: #334155;">
+            <p style="margin: 0 0 12px 0;"><strong>🏍️ Moto:</strong> <span id="resOTPatente"></span> - <span id="resOTMarca"></span> (<span id="resOTKm"></span> km)</p>
+            <p style="margin: 0 0 12px 0;"><strong>👤 Cliente:</strong> <span id="resOTCliente"></span></p>
+            <p style="margin: 0 0 12px 0;"><strong>👨‍🔧 Mecánico:</strong> <span id="resOTMecanico"></span></p>
+            <p style="margin: 0 0 20px 0;"><strong>📅 Ingreso:</strong> <span id="resOTFecha"></span></p>
+        </div>
+
+        <div style="background-color: white; padding: 15px; border-radius: 6px; border: 1px solid #cbd5e1; flex-grow: 1;">
+            <h4 style="margin-top: 0; color: #475569; font-size: 0.95em; text-transform: uppercase;">Falla Reportada</h4>
+            <p id="resOTFalla" style="font-size: 1em; color: #1e293b; white-space: pre-line; line-height: 1.5;"></p>
+        </div>
+
+        <div style="margin-top: 20px; text-align: right; font-size: 1.4em; border-top: 2px solid #cbd5e1; padding-top: 15px;">
+            Total: <strong style="color: #10b981;">$<span id="resOTTotal"></span></strong>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL UNIVERSAL: NUEVA ORDEN DE TRABAJO -->
+<div id="modalNuevaOT" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.7); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background-color: white; padding: 30px; border-radius: 8px; width: 100%; max-width: 450px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        <h3 style="margin-top: 0;">Iniciar Orden de Trabajo</h3>
+        
+        <label style="font-size: 0.85em; font-weight: bold; color: #475569;">Motocicleta:</label>
+        <select id="otNuevaMoto" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;"></select>
+
+        <label style="font-size: 0.85em; font-weight: bold; color: #475569;">Mecánico Asignado:</label>
+        <select id="otNuevoMecanico" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;"></select>
+        
+        <input type="number" id="otNuevoKm" placeholder="Kilometraje de Ingreso" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <textarea id="otNuevaFalla" placeholder="Falla reportada por el cliente..." rows="3" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; resize: none;"></textarea>
+        
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button onclick="cerrarModalNuevaOT()" style="padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;">Cancelar</button>
+            <button onclick="guardarNuevaOT()" style="background-color: #10b981; color: white; padding: 8px 16px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Crear y Abrir</button>
+        </div>
+    </div>
+</div>
+
+<!-- SCRIPTS (Mismo funcionamiento SPA) -->
+<script>
+    function filtrarTablaOT() {
+        const input = document.getElementById("buscadorOTs").value.toLowerCase();
+        const filas = document.querySelectorAll(".fila-ot");
+        
+        filas.forEach(fila => {
+            const id = fila.querySelector(".ot-id").innerText.toLowerCase();
+            const patente = fila.querySelector(".ot-patente").innerText.toLowerCase();
+            fila.style.display = (id.includes(input) || patente.includes(input)) ? "" : "none";
+        });
+    }
+
+    function cargarResumenOT(event, otId) {
+        document.getElementById('panelResumenOT').style.display = 'flex';
+        
+        fetch(`/orden/${otId}/resumen/`)
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                const data = res.data;
+                document.getElementById('resOTId').innerText = data.id;
+                document.getElementById('resOTEstado').innerText = data.estado;
+                document.getElementById('resOTPatente').innerText = data.patente;
+                document.getElementById('resOTMarca').innerText = data.marca;
+                document.getElementById('resOTKm').innerText = data.km;
+                document.getElementById('resOTCliente').innerText = data.cliente;
+                document.getElementById('resOTMecanico').innerText = data.mecanico;
+                document.getElementById('resOTFecha').innerText = data.fecha;
+                document.getElementById('resOTFalla').innerText = data.falla;
+                document.getElementById('resOTTotal').innerText = data.total;
+                document.getElementById('btnAbrirPanelTrabajo').href = data.url_detalle;
+            }
+        });
+    }
+
+    // Modal logic (igual que la respuesta anterior)
+    function abrirModalNuevaOT(motoIdPredefinida = null) {
+        document.getElementById('modalNuevaOT').style.display = 'flex';
+        const selectMoto = document.getElementById('otNuevaMoto');
+        const selectMecanico = document.getElementById('otNuevoMecanico');
+
+        selectMoto.innerHTML = '<option>Cargando...</option>';
+        selectMecanico.innerHTML = '<option>Cargando...</option>';
+
+        fetch('/orden/ajax/datos-formulario/')
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                selectMoto.innerHTML = '<option value="">-- Vehículo --</option>';
+                res.data.motos.forEach(m => {
+                    const selected = (motoIdPredefinida == m.id) ? 'selected' : '';
+                    selectMoto.innerHTML += `<option value="${m.id}" ${selected}>${m.patente} - ${m.marca}</option>`;
+                });
+                selectMoto.disabled = motoIdPredefinida ? true : false;
+
+                selectMecanico.innerHTML = '<option value="">-- Mecánico --</option>';
+                res.data.mecanicos.forEach(m => {
+                    selectMecanico.innerHTML += `<option value="${m.id}">${m.nombre}</option>`;
+                });
+            }
+        });
+    }
+
+    function cerrarModalNuevaOT() { document.getElementById('modalNuevaOT').style.display = 'none'; }
+
+    function guardarNuevaOT() {
+        const motoId = document.getElementById('otNuevaMoto').value;
+        const mecanicoId = document.getElementById('otNuevoMecanico').value;
+        const km = document.getElementById('otNuevoKm').value;
+        const falla = document.getElementById('otNuevaFalla').value;
+
+        if(!motoId || !mecanicoId || !km || !falla) { alert("Completa los datos."); return; }
+
+        fetch(`/orden/ajax/nueva/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+            body: JSON.stringify({ moto_id: motoId, mecanico_id: mecanicoId, km: km, falla: falla })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') window.location.href = data.url;
+            else alert("Error: " + data.message);
+        });
+    }
+</script>
+{% endblock %}

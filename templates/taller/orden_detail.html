@@ -13,7 +13,7 @@
             <a href="{% url 'taller:imprimir_orden' ot.id %}" target="_blank" style="background-color: #475569; color: white; padding: 8px 16px; text-decoration: none; border-radius: 4px; font-weight: bold;">
                 🖨️ Imprimir Ticket
             </a>
-            <a href="{% url 'taller:lista_ordenes' %}" style="background-color: #64748b; color: white; padding: 8px 16px; text-decoration: none; border-radius: 4px;">Volver al Listado</a>
+            <a href="{% url 'taller:dashboard_principal' %}" style="background-color: #64748b; color: white; padding: 8px 16px; text-decoration: none; border-radius: 4px;">Volver al Listado</a>
         </div>
     </div>
 
@@ -25,59 +25,89 @@
             <p><strong>Mecánico Asignado:</strong> {{ ot.mecanico_lider.nombre_completo }}</p>
         </div>
         <div>
+            <!-- Desplegable / Etiqueta de Estado -->
             <p style="display: flex; align-items: center; gap: 10px;">
                 <strong>Estado:</strong> 
-                <span style="background-color: #3b82f6; color: white; padding: 4px 8px; border-radius: 4px;">{{ ot.get_estado_ot_display }}</span>
                 
-                <a href="{% url 'taller:cambiar_estado' ot.id %}" style="background-color: #f59e0b; color: white; padding: 4px 8px; text-decoration: none; border-radius: 4px; font-size: 0.85em; font-weight: bold;">
-                    Cambiar
-                </a>
+                {% if ot.estado_ot == 'ENTREGADA' %}
+                    <!-- Etiqueta estática para órdenes bloqueadas -->
+                    <span style="background-color: #10b981; color: white; padding: 6px 12px; border-radius: 4px; font-weight: bold; font-size: 0.9em;">
+                        🔒 Entregada al Cliente (Cerrada)
+                    </span>
+                {% else %}
+                    <!-- Menú desplegable para órdenes activas -->
+                    <select id="selectEstado" onchange="cambiarEstado(this, '{{ ot.id }}')" style="padding: 4px; border-radius: 4px; border: 1px solid #cbd5e1; font-weight: bold;">
+                        {% for clave, valor in ot.ESTADOS_OT %}
+                            <option value="{{ clave }}" {% if ot.estado_ot == clave %}selected{% endif %}>
+                                {{ valor }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <span id="estadoLoader" style="display: none; color: #10b981; font-size: 0.9em; font-weight: bold;">Guardando...</span>
+                {% endif %}
             </p>
             <p><strong>Fecha Ingreso:</strong> {{ ot.fecha_ingreso|date:"d/m/Y H:i" }}</p>
             <p><strong>Km Ingreso:</strong> {{ ot.kilometraje_ingreso }} km</p>
         </div>
     </div>
 
-    <!-- Textos de Diagnóstico (AHORA CON BOTÓN) -->
+    <!-- Textos de Diagnóstico (Edición In-Place) -->
     <div style="background-color: #f8fafc; padding: 15px; border-left: 4px solid #f59e0b; margin-bottom: 20px;">
         <h3 style="margin-top: 0;">Falla Reportada</h3>
         <p>{{ ot.falla_reportada }}</p>
         
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
             <h3 style="margin: 0;">Diagnóstico Técnico</h3>
-            <a href="{% url 'taller:editar_diagnostico' ot.id %}" style="background-color: #3b82f6; color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; font-size: 0.85em; font-weight: bold;">
-                ✎ Redactar Diagnóstico
-            </a>
+            
+            {% if ot.estado_ot == 'PENDIENTE' or ot.estado_ot == 'DIAGNOSTICO' %}
+            <button id="btnEditarDiag" onclick="mostrarEditorDiagnostico()" style="background-color: #3b82f6; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-size: 0.85em; font-weight: bold; cursor: pointer;">
+                  Redactar / Editar
+            </button>
+            {% endif %}
         </div>
-        <!-- El white-space: pre-line permite que los saltos de línea del textarea se vean en el HTML -->
-        <p style="margin-top: 10px; white-space: pre-line;">{{ ot.diagnostico_mecanico|default:"El mecánico aún no ha cargado el diagnóstico." }}</p>
+        
+        <!-- Vista de Solo Lectura -->
+        <p id="textoDiagnostico" style="margin-top: 10px; white-space: pre-line;">{{ ot.diagnostico_mecanico|default:"El mecánico aún no ha cargado el diagnóstico." }}</p>
+
+        <!-- Editor Oculto -->
+        <div id="editorDiagnostico" style="display: none; margin-top: 10px;">
+            <textarea id="inputDiagnostico" rows="4" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; resize: vertical; box-sizing: border-box;">{{ ot.diagnostico_mecanico|default:"" }}</textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+                <button onclick="ocultarEditorDiagnostico()" style="background-color: #94a3b8; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer;">Cancelar</button>
+                <button onclick="guardarDiagnostico('{{ ot.id }}')" style="background-color: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-weight: bold; cursor: pointer;">Guardar Diagnóstico</button>
+            </div>
+        </div>
     </div>
 
     <!-- Tabla de Mano de Obra -->
     <div style="display: flex; justify-content: space-between; align-items: center;">
         <h3>Mano de Obra (Servicios)</h3>
-        <a href="{% url 'taller:crear_servicio' ot.id %}" style="background-color: #10b981; color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; font-size: 0.9em; font-weight: bold;">
+        {% if ot.estado_ot != 'FINALIZADA' and ot.estado_ot != 'ENTREGADA' %}
+        <button onclick="crearFilaServicio()" style="background-color: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-size: 0.9em; font-weight: bold; cursor: pointer;">
             + Agregar Servicio
-        </a>
+        </button>
+        {% endif %}
     </div>
     
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
         <thead>
             <tr style="background-color: #e2e8f0; text-align: left;">
                 <th style="padding: 8px; border-bottom: 1px solid #cbd5e1;">Tarea</th>
-                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1;">Horas Est.</th>
-                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1;">Precio</th>
+                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1; width: 120px;">Horas Est.</th>
+                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1; width: 150px;">Precio</th>
+                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1; width: 100px;"></th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="tablaServiciosBody">
             {% for servicio in ot.servicios.all %}
             <tr style="border-bottom: 1px solid #e2e8f0;">
                 <td style="padding: 8px;">{{ servicio.descripcion_tarea }}</td>
                 <td style="padding: 8px;">{{ servicio.horas_estimadas }} h</td>
                 <td style="padding: 8px;">${{ servicio.precio_mano_obra }}</td>
+                <td style="padding: 8px;"></td>
             </tr>
             {% empty %}
-            <tr><td colspan="3" style="padding: 8px; text-align: center;">No hay mano de obra registrada.</td></tr>
+            <tr id="rowVaciaServicios"><td colspan="4" style="padding: 8px; text-align: center;">No hay mano de obra registrada.</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -85,28 +115,34 @@
     <!-- Tabla de Repuestos -->
     <div style="display: flex; justify-content: space-between; align-items: center;">
         <h3>Repuestos Utilizados</h3>
-        <a href="{% url 'taller:crear_repuesto' ot.id %}" style="background-color: #10b981; color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; font-size: 0.9em; font-weight: bold;">
+        {% if ot.estado_ot != 'FINALIZADA' and ot.estado_ot != 'ENTREGADA' %}
+        <button onclick="crearFilaRepuesto()" style="background-color: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-size: 0.9em; font-weight: bold; cursor: pointer;">
             + Agregar Repuesto
-        </a>
+        </button>
+        {% endif %}
     </div>
     
     <table style="width: 100%; border-collapse: collapse;">
         <thead>
             <tr style="background-color: #e2e8f0; text-align: left;">
-                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1;">Cantidad</th>
+                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1; width: 80px;">Cant.</th>
                 <th style="padding: 8px; border-bottom: 1px solid #cbd5e1;">Descripción</th>
-                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1;">Precio Unit.</th>
+                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1; width: 120px;">Costo (Taller)</th>
+                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1; width: 120px;">Precio Unit.</th>
+                <th style="padding: 8px; border-bottom: 1px solid #cbd5e1; width: 100px;"></th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="tablaRepuestosBody">
             {% for repuesto in ot.repuestos.all %}
             <tr style="border-bottom: 1px solid #e2e8f0;">
                 <td style="padding: 8px;">{{ repuesto.cantidad }}</td>
                 <td style="padding: 8px;">{{ repuesto.descripcion_repuesto }}</td>
+                <td style="padding: 8px;">${{ repuesto.costo_taller }}</td>
                 <td style="padding: 8px;">${{ repuesto.precio_cliente }}</td>
+                <td style="padding: 8px;"></td>
             </tr>
             {% empty %}
-            <tr><td colspan="3" style="padding: 8px; text-align: center;">No hay repuestos registrados.</td></tr>
+            <tr id="rowVaciaRepuestos"><td colspan="5" style="padding: 8px; text-align: center;">No hay repuestos registrados.</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -127,8 +163,189 @@
                 <span>TOTAL:</span> 
                 <strong style="color: #10b981;">${{ ot.total_general }}</strong>
             </p>
+            <p style="font-size: 0.8em; text-align: center; color: #94a3b8; margin-top: 10px; margin-bottom: 0;">*Recarga la página para actualizar totales</p>
         </div>
     </div>
 
 </div>
+
+<!-- SCRIPT PARA INTERFAZ DINÁMICA (AJAX) -->
+<script>
+    // Se obtiene el token CSRF para poder enviar peticiones POST seguras a Django
+    const csrfToken = '{{ csrf_token }}';
+
+    // 1. CAMBIAR ESTADO
+    function cambiarEstado(selectElement, ordenId) {
+        const nuevoEstado = selectElement.value;
+        const loader = document.getElementById('estadoLoader');
+        loader.style.display = 'inline';
+
+        fetch(`/orden/${ordenId}/estado/ajax/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ estado_ot: nuevoEstado })
+        })
+        .then(response => response.json())
+        .then(data => {
+            loader.style.display = 'none';
+            if(data.status === 'success') {
+                // El estado cambió exitosamente
+            } else if(data.status === 'error') {
+                alert(data.message);
+                location.reload(); // Se recarga la página para restaurar el select original
+            }
+        });
+    }
+
+    // 2. DIAGNÓSTICO
+    function mostrarEditorDiagnostico() {
+        document.getElementById('textoDiagnostico').style.display = 'none';
+        document.getElementById('btnEditarDiag').style.display = 'none';
+        document.getElementById('editorDiagnostico').style.display = 'block';
+    }
+
+    function ocultarEditorDiagnostico() {
+        document.getElementById('textoDiagnostico').style.display = 'block';
+        document.getElementById('btnEditarDiag').style.display = 'inline-block';
+        document.getElementById('editorDiagnostico').style.display = 'none';
+    }
+
+    function guardarDiagnostico(ordenId) {
+        const texto = document.getElementById('inputDiagnostico').value;
+
+        fetch(`/orden/${ordenId}/diagnostico/ajax/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ diagnostico: texto })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                document.getElementById('textoDiagnostico').innerText = texto;
+                ocultarEditorDiagnostico();
+            }
+        });
+    }
+
+    // 3. SERVICIOS (MANO DE OBRA)
+    function crearFilaServicio() {
+        const emptyRow = document.getElementById('rowVaciaServicios');
+        if(emptyRow) emptyRow.remove();
+
+        const tbody = document.getElementById('tablaServiciosBody');
+        const tr = document.createElement('tr');
+        
+        tr.innerHTML = `
+            <td style="padding: 8px;"><input type="text" class="inputDesc" placeholder="Descripción de tarea" style="width: 90%; padding: 4px;"></td>
+            <td style="padding: 8px;"><input type="number" class="inputHoras" placeholder="0.0" step="0.5" style="width: 80px; padding: 4px;"></td>
+            <td style="padding: 8px;"><input type="number" class="inputPrecio" placeholder="0.00" style="width: 100px; padding: 4px;"></td>
+            <td style="padding: 8px;">
+                <button onclick="confirmarServicio(this, {{ ot.id }})" style="background-color: #3b82f6; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor:pointer;">Confirmar</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    function confirmarServicio(btnElement, ordenId) {
+        const fila = btnElement.closest('tr');
+        const desc = fila.querySelector('.inputDesc').value;
+        const horas = fila.querySelector('.inputHoras').value;
+        const precio = fila.querySelector('.inputPrecio').value;
+
+        if(!desc || !horas || !precio) {
+            alert('Por favor complete todos los campos.');
+            return;
+        }
+
+        btnElement.innerText = "Guardando...";
+
+        fetch(`/orden/${ordenId}/servicio/ajax/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ descripcion: desc, horas: horas, precio: precio })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                fila.innerHTML = `
+                    <td style="padding: 8px;">${data.descripcion}</td>
+                    <td style="padding: 8px;">${data.horas} h</td>
+                    <td style="padding: 8px;">$${data.precio}</td>
+                    <td style="padding: 8px; color: #10b981; font-weight: bold;">✔</td>
+                `;
+            } else {
+                alert(data.message || 'Ocurrió un error.');
+                btnElement.innerText = "Confirmar";
+            }
+        });
+    }
+
+    // 4. REPUESTOS
+    function crearFilaRepuesto() {
+        const emptyRow = document.getElementById('rowVaciaRepuestos');
+        if(emptyRow) emptyRow.remove();
+
+        const tbody = document.getElementById('tablaRepuestosBody');
+        const tr = document.createElement('tr');
+        
+        tr.innerHTML = `
+            <td style="padding: 8px;"><input type="number" class="inputCant" placeholder="1" style="width: 60px; padding: 4px;"></td>
+            <td style="padding: 8px;"><input type="text" class="inputDescRep" placeholder="Descripción" style="width: 90%; padding: 4px;"></td>
+            <td style="padding: 8px;"><input type="number" class="inputCosto" placeholder="0.00" style="width: 90px; padding: 4px;"></td>
+            <td style="padding: 8px;"><input type="number" class="inputPrecioCli" placeholder="0.00" style="width: 90px; padding: 4px;"></td>
+            <td style="padding: 8px;">
+                <button onclick="confirmarRepuesto(this, {{ ot.id }})" style="background-color: #3b82f6; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor:pointer;">Confirmar</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    function confirmarRepuesto(btnElement, ordenId) {
+        const fila = btnElement.closest('tr');
+        const cant = fila.querySelector('.inputCant').value;
+        const desc = fila.querySelector('.inputDescRep').value;
+        const costo = fila.querySelector('.inputCosto').value;
+        const precio = fila.querySelector('.inputPrecioCli').value;
+
+        if(!cant || !desc || !costo || !precio) {
+            alert('Por favor complete todos los campos.');
+            return;
+        }
+
+        btnElement.innerText = "Guardando...";
+
+        fetch(`/orden/${ordenId}/repuesto/ajax/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ cantidad: cant, descripcion: desc, costo_taller: costo, precio_cliente: precio })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                fila.innerHTML = `
+                    <td style="padding: 8px;">${data.cantidad}</td>
+                    <td style="padding: 8px;">${data.descripcion}</td>
+                    <td style="padding: 8px;">$${data.costo_taller}</td>
+                    <td style="padding: 8px;">$${data.precio_cliente}</td>
+                    <td style="padding: 8px; color: #10b981; font-weight: bold;">✔</td>
+                `;
+            } else {
+                alert(data.message || 'Ocurrió un error.');
+                btnElement.innerText = "Confirmar";
+            }
+        });
+    }
+</script>
 {% endblock %}

@@ -58,7 +58,7 @@
 
     <!-- BARRA DE NAVEGACIÓN -->
     <div class="navbar">
-        <a href="{% url 'taller:lista_ordenes' %}" class="logo">🏍️ Gestión de Taller</a>
+        <a href="{% url 'taller:dashboard_principal' %}" class="logo">🏍️ Gestión de Taller</a>
         
         <!-- Verificamos si hay un usuario logueado -->
         {% if user.is_authenticated %}

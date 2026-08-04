@@ -2,6 +2,7 @@ from django.db import models
 from vehiculos.models import Motocicleta
 from usuarios.models import Empleado
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 
 class OrdenTrabajo(models.Model):
     ESTADOS_OT = [
@@ -28,6 +29,47 @@ class OrdenTrabajo(models.Model):
 
     def __str__(self):
         return f"OT-{self.id} | {self.moto.dominio_patente}"
+
+    def clean(self):
+        super().clean()
+        
+        # Validaciones de Estado (Solo si la orden ya existe en la base de datos)
+        if self.pk:
+            # Obtenemos el estado original directamente de la base de datos
+            orden_original = OrdenTrabajo.objects.get(pk=self.pk)
+            estado_anterior = orden_original.estado_ot
+            estado_nuevo = self.estado_ot
+
+            # 1. Regla: Si está ENTREGADA, queda congelada y no se puede cambiar el estado
+            if estado_anterior == 'ENTREGADA' and estado_nuevo != 'ENTREGADA':
+                raise ValidationError({
+                    'estado_ot': 'Esta orden ya fue entregada al cliente. No se puede revertir su estado.'
+                })
+
+            # 2. Regla: Exigir diagnóstico para avanzar a PRESUPUESTADA
+            if estado_nuevo == 'PRESUPUESTADA' and not self.diagnostico_mecanico:
+                raise ValidationError({
+                    'estado_ot': 'No puedes presupuestar la orden sin antes cargar el diagnóstico mecánico.'
+                })
+
+            # 3. Máquina de Estados: Definir qué transiciones son válidas
+            transiciones_validas = {
+                'PENDIENTE': ['DIAGNOSTICO'],
+                'DIAGNOSTICO': ['PRESUPUESTADA'],
+                'PRESUPUESTADA': ['ESPERANDO_REP', 'REPARACION'],
+                'ESPERANDO_REP': ['REPARACION'],
+                'REPARACION': ['FINALIZADA', 'ESPERANDO_REP'], # Puede volver a esperar repuestos si hace falta
+                'FINALIZADA': ['ENTREGADA', 'REPARACION'],     # Puede volver a reparación si falla la prueba final
+                'ENTREGADA': []                                # Fin del ciclo
+            }
+
+            # Verificamos si el usuario está intentando un salto de estado prohibido
+            if estado_anterior != estado_nuevo:
+                estados_permitidos = transiciones_validas.get(estado_anterior, [])
+                if estado_nuevo not in estados_permitidos:
+                    raise ValidationError({
+                        'estado_ot': f'Transición inválida. Una orden "{orden_original.get_estado_ot_display()}" no puede pasar directamente a "{self.get_estado_ot_display()}".'
+                    })
 
     @property
     def total_servicios(self):

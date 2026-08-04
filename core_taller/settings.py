@@ -124,5 +124,5 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 # --- CONFIGURACIÓN DE LOGIN ---
 LOGIN_URL = '/cuentas/login/'
-LOGIN_REDIRECT_URL = 'taller:lista_ordenes'
+LOGIN_REDIRECT_URL = 'taller:dashboard_principal'
 LOGOUT_REDIRECT_URL = '/cuentas/login/'

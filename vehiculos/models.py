@@ -3,6 +3,7 @@ from django.db import models
 class Cliente(models.Model):
     nombre_completo = models.CharField(max_length=150)
     telefono = models.CharField(max_length=20)
+    activo = models.BooleanField(default=True)
 
     def __str__(self):
         return self.nombre_completo
@@ -14,6 +15,7 @@ class Motocicleta(models.Model):
     marca_modelo = models.CharField(max_length=100)
     anio = models.PositiveIntegerField(verbose_name="Año")
     kilometraje_actual = models.PositiveIntegerField()
+    activo = models.BooleanField(default=True)
 
     def __str__(self):
         return f"{self.dominio_patente} - {self.marca_modelo}"

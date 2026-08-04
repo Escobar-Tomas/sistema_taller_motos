@@ -1,0 +1,398 @@
+{% extends 'base.html' %}
+{% block title %}Directorio de Clientes{% endblock %}
+
+{% block content %}
+<div style="display: flex; gap: 20px; height: 80vh;">
+
+    <!-- PANEL IZQUIERDO: Buscador y Tabla -->
+    <div style="flex: 1; background-color: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 style="margin: 0;">Clientes Activos</h2>
+            <button onclick="abrirModalNuevoCliente()" style="background-color: #3b82f6; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer;">
+                + Nuevo Cliente
+            </button>
+        </div>
+
+        <!-- Buscador -->
+        <input type="text" id="buscadorClientes" onkeyup="filtrarTabla()" placeholder="Buscar por nombre o teléfono..." style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+
+        <!-- Tabla con Edición Inline -->
+        <table style="width: 100%; border-collapse: collapse;" id="tablaClientes">
+            <thead>
+                <tr style="background-color: #f8fafc; text-align: left;">
+                    <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Nombre Completo</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Teléfono</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #e2e8f0; text-align: center; width: 140px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cliente in clientes %}
+                <tr id="fila-{{ cliente.id }}" style="border-bottom: 1px solid #e2e8f0; cursor: pointer; transition: background-color 0.2s;" class="fila-cliente" onclick="cargarPerfilSiNoEditando(event, '{{ cliente.id }}')">
+                    <!-- Columna Nombre -->
+                    <td style="padding: 10px;" class="nombre-col">
+                        <span class="texto-mostrar">{{ cliente.nombre_completo }}</span>
+                        <input type="text" class="input-editar" value="{{ cliente.nombre_completo }}" style="display: none; width: 90%; padding: 4px;">
+                    </td>
+                    
+                    <!-- Columna Teléfono -->
+                    <td style="padding: 10px;" class="tel-col">
+                        <span class="texto-mostrar">{{ cliente.telefono }}</span>
+                        <input type="text" class="input-editar" value="{{ cliente.telefono }}" style="display: none; width: 90%; padding: 4px;">
+                    </td>
+                    
+                    <!-- Columna Acciones -->
+                    <td style="padding: 10px; text-align: center;">
+                        <div class="botones-normales">
+                            <button onclick="habilitarEdicion(event, '{{ cliente.id }}')" style="background-color: #f59e0b; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em; margin-right: 5px;">Editar</button>
+                            <button onclick="borrarCliente(event, '{{ cliente.id }}')" style="background-color: #ef4444; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em;">Borrar</button>
+                        </div>
+                        <div class="botones-edicion" style="display: none;">
+                            <button onclick="guardarEdicion(event, '{{ cliente.id }}')" style="background-color: #10b981; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em; margin-right: 5px;">✔</button>
+                            <button onclick="cancelarEdicion(event, '{{ cliente.id }}')" style="background-color: #94a3b8; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em;">✖</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- PANEL DERECHO: Perfil del Cliente -->
+    <div id="panelPerfil" style="flex: 1; background-color: #f8fafc; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; display: none;">
+        <!-- ... (Mantén exactamente el mismo código del panel derecho de mi respuesta anterior) ... -->
+        <div style="border-bottom: 2px solid #cbd5e1; padding-bottom: 15px; margin-bottom: 20px;">
+            <h2 id="perfilNombre" style="margin: 0 0 5px 0; color: #1e293b;">Nombre</h2>
+            <p id="perfilTelefono" style="margin: 0; color: #64748b; font-size: 1.1em;">Teléfono</p>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h3 style="color: #475569; margin: 0;">🏍️ Sus Motocicletas</h3>
+            <button id="btnAsignarMoto" style="background-color: #8b5cf6; color: white; border: none; padding: 4px 10px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 0.8em; display: none;">+ Asignar Moto</button>
+        </div>
+        <ul id="listaMotos" style="list-style-type: none; padding: 0; margin-bottom: 20px;"></ul>
+        <h3 style="color: #475569;">🛠️ Historial de Órdenes</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background-color: #e2e8f0; text-align: left; font-size: 0.9em;">
+                    <th style="padding: 6px;">Nº OT</th>
+                    <th style="padding: 6px;">Fecha</th>
+                    <th style="padding: 6px;">Estado</th>
+                    <th style="padding: 6px;">Total</th>
+                </tr>
+            </thead>
+            <tbody id="listaOrdenes" style="font-size: 0.9em;"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- MODAL NUEVO CLIENTE -->
+<div id="modalNuevoCliente" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.7); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background-color: white; padding: 30px; border-radius: 8px; width: 100%; max-width: 350px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        <h3 style="margin-top: 0;">Registrar Cliente</h3>
+        <input type="text" id="nuevoCliNombre" placeholder="Nombre Completo" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <input type="text" id="nuevoCliTelefono" placeholder="Teléfono" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button onclick="cerrarModalNuevoCliente()" style="padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;">Cancelar</button>
+            <button onclick="guardarClienteNuevo()" style="background-color: #3b82f6; color: white; padding: 8px 16px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ASIGNAR MOTO DESDE PERFIL -->
+<div id="modalAsignarMoto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.7); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background-color: white; padding: 30px; border-radius: 8px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        <h3 style="margin-top: 0;">Asignar Motocicleta al Cliente</h3>
+        
+        <!-- ID oculto que se llenará con JS -->
+        <input type="hidden" id="motoClienteIdFijo">
+        
+        <input type="text" id="nuevaMotoPatente" placeholder="Patente (Ej: A123BCD)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <input type="text" id="nuevaMotoMarca" placeholder="Marca y Modelo" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <input type="number" id="nuevaMotoAnio" placeholder="Año" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <input type="number" id="nuevaMotoKm" placeholder="Kilometraje Actual" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button onclick="cerrarModalAsignarMoto()" style="padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;">Cancelar</button>
+            <button onclick="guardarMotoCliente()" style="background-color: #8b5cf6; color: white; padding: 8px 16px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Guardar Vehículo</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL UNIVERSAL: NUEVA ORDEN DE TRABAJO -->
+<div id="modalNuevaOT" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.7); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background-color: white; padding: 30px; border-radius: 8px; width: 100%; max-width: 450px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        <h3 style="margin-top: 0;">Iniciar Orden de Trabajo</h3>
+        
+        <label style="font-size: 0.85em; font-weight: bold; color: #475569;">Motocicleta:</label>
+        <select id="otNuevaMoto" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;"></select>
+
+        <label style="font-size: 0.85em; font-weight: bold; color: #475569;">Mecánico Asignado:</label>
+        <select id="otNuevoMecanico" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;"></select>
+        
+        <input type="number" id="otNuevoKm" placeholder="Kilometraje de Ingreso" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <textarea id="otNuevaFalla" placeholder="Falla reportada por el cliente..." rows="3" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; resize: none;"></textarea>
+        
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button onclick="cerrarModalNuevaOT()" style="padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;">Cancelar</button>
+            <button onclick="guardarNuevaOT()" style="background-color: #3b82f6; color: white; padding: 8px 16px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Crear OT y Abrir</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const csrfToken = '{{ csrf_token }}';
+
+    // === LÓGICA DEL BUSCADOR ===
+    function filtrarTabla() {
+        const input = document.getElementById("buscadorClientes").value.toLowerCase();
+        const filas = document.querySelectorAll(".fila-cliente");
+        
+        filas.forEach(fila => {
+            const nombre = fila.querySelector(".texto-mostrar").innerText.toLowerCase();
+            const tel = fila.querySelectorAll(".texto-mostrar")[1].innerText.toLowerCase();
+            fila.style.display = (nombre.includes(input) || tel.includes(input)) ? "" : "none";
+        });
+    }
+
+    // === LÓGICA DEL PERFIL ===
+    function cargarPerfilSiNoEditando(event, clienteId) {
+        // Evitamos abrir el perfil si el usuario hizo click en un botón o en un input
+        if (event.target.tagName === 'BUTTON' || event.target.tagName === 'INPUT') return;
+        
+        document.getElementById('panelPerfil').style.display = 'block';
+        document.getElementById('btnAsignarMoto').style.display = 'block';
+        document.getElementById('btnAsignarMoto').onclick = () => abrirModalAsignarMoto(clienteId);
+        document.getElementById('perfilNombre').innerText = 'Cargando...';
+        document.getElementById('listaMotos').innerHTML = '';
+        document.getElementById('listaOrdenes').innerHTML = '';
+
+        fetch(`/clientes/${clienteId}/perfil/`)
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                const data = res.data;
+                document.getElementById('perfilNombre').innerText = data.nombre_completo;
+                document.getElementById('perfilTelefono').innerText = "📞 " + data.telefono;
+
+                data.motos.forEach(moto => {
+                    document.getElementById('listaMotos').innerHTML += `
+                        <li style="background-color: white; padding: 10px; margin-bottom: 5px; border-radius: 4px; border: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center;">
+                            <span><strong>${moto.patente}</strong> - ${moto.marca}</span>
+                            <button onclick="abrirModalNuevaOT(${moto.id})" style="background-color: #3b82f6; color: white; border: none; padding: 4px 8px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 0.8em;">+ Crear OT</button>
+                        </li>`;
+                });
+
+                data.ordenes.forEach(ot => {
+                    document.getElementById('listaOrdenes').innerHTML += `<tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 6px;">#${ot.id}</td><td style="padding: 6px;">${ot.fecha}</td><td style="padding: 6px;">${ot.estado}</td><td style="padding: 6px; font-weight: bold;">$${ot.total}</td></tr>`;
+                });
+            }
+        });
+    }
+
+    // === LÓGICA DE EDICIÓN INLINE ===
+    function habilitarEdicion(event, clienteId) {
+        const fila = document.getElementById(`fila-${clienteId}`);
+        fila.querySelectorAll('.texto-mostrar').forEach(el => el.style.display = 'none');
+        fila.querySelectorAll('.input-editar').forEach(el => el.style.display = 'inline-block');
+        fila.querySelector('.botones-normales').style.display = 'none';
+        fila.querySelector('.botones-edicion').style.display = 'block';
+    }
+
+    function cancelarEdicion(event, clienteId) {
+        const fila = document.getElementById(`fila-${clienteId}`);
+        fila.querySelectorAll('.texto-mostrar').forEach(el => el.style.display = 'inline-block');
+        fila.querySelectorAll('.input-editar').forEach(el => el.style.display = 'none');
+        
+        // Restaurar valores originales a los inputs por si escribieron algo y cancelaron
+        const textos = fila.querySelectorAll('.texto-mostrar');
+        const inputs = fila.querySelectorAll('.input-editar');
+        inputs[0].value = textos[0].innerText;
+        inputs[1].value = textos[1].innerText;
+
+        fila.querySelector('.botones-normales').style.display = 'block';
+        fila.querySelector('.botones-edicion').style.display = 'none';
+    }
+
+    function guardarEdicion(event, clienteId) {
+        const fila = document.getElementById(`fila-${clienteId}`);
+        const inputs = fila.querySelectorAll('.input-editar');
+        const nuevoNombre = inputs[0].value;
+        const nuevoTelefono = inputs[1].value;
+
+        if(!nuevoNombre || !nuevoTelefono) { alert("Completa todos los campos"); return; }
+
+        fetch(`/clientes/${clienteId}/editar/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ nombre_completo: nuevoNombre, telefono: nuevoTelefono })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                const textos = fila.querySelectorAll('.texto-mostrar');
+                textos[0].innerText = nuevoNombre;
+                textos[1].innerText = nuevoTelefono;
+                cancelarEdicion(null, clienteId);
+                
+                // Si el perfil está abierto, lo actualizamos también
+                if (document.getElementById('panelPerfil').style.display === 'block') {
+                    cargarPerfilSiNoEditando({target: {tagName: 'TD'}}, clienteId);
+                }
+            } else {
+                alert("Error al actualizar: " + data.message);
+            }
+        });
+    }
+
+    // === LÓGICA DE BORRADO ===
+    function borrarCliente(event, clienteId) {
+        if(confirm("¿Estás seguro de eliminar a este cliente?")) {
+            fetch(`/clientes/${clienteId}/borrar/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    document.getElementById(`fila-${clienteId}`).remove();
+                    document.getElementById('panelPerfil').style.display = 'none'; // Ocultamos el perfil si estaba abierto
+                }
+            });
+        }
+    }
+
+    // === LÓGICA DEL MODAL NUEVO CLIENTE ===
+    function abrirModalNuevoCliente() { document.getElementById('modalNuevoCliente').style.display = 'flex'; }
+    function cerrarModalNuevoCliente() { document.getElementById('modalNuevoCliente').style.display = 'none'; }
+
+    function guardarClienteNuevo() {
+        const nombre = document.getElementById('nuevoCliNombre').value;
+        const telefono = document.getElementById('nuevoCliTelefono').value;
+
+        if(!nombre || !telefono) { alert("Completa todos los campos"); return; }
+
+        fetch(`/cliente/ajax/nuevo/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ nombre_completo: nombre, telefono: telefono })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                location.reload(); // Recarga simple para mostrar el nuevo cliente
+            } else {
+                alert("Error: " + data.message);
+            }
+        });
+    }
+
+    // === LÓGICA DE ASIGNAR MOTO ===
+    function abrirModalAsignarMoto(clienteId) {
+        document.getElementById('motoClienteIdFijo').value = clienteId;
+        document.getElementById('modalAsignarMoto').style.display = 'flex';
+    }
+
+    function cerrarModalAsignarMoto() { 
+        document.getElementById('modalAsignarMoto').style.display = 'none'; 
+    }
+
+    function guardarMotoCliente() {
+        const clienteId = document.getElementById('motoClienteIdFijo').value;
+        const patente = document.getElementById('nuevaMotoPatente').value;
+        const marca = document.getElementById('nuevaMotoMarca').value;
+        const anio = document.getElementById('nuevaMotoAnio').value;
+        const km = document.getElementById('nuevaMotoKm').value;
+
+        if(!patente || !marca || !anio || !km) { alert("Completa todos los datos de la moto"); return; }
+
+        fetch(`/moto/ajax/nueva/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ 
+                cliente_id: clienteId, dominio_patente: patente, 
+                marca_modelo: marca, anio: anio, kilometraje_actual: km 
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                // Cerramos el modal
+                cerrarModalAsignarMoto();
+                
+                // Limpiamos los campos
+                document.getElementById('nuevaMotoPatente').value = '';
+                document.getElementById('nuevaMotoMarca').value = '';
+                document.getElementById('nuevaMotoAnio').value = '';
+                document.getElementById('nuevaMotoKm').value = '';
+                
+                // Recargamos el perfil silenciosamente para que aparezca la moto
+                // Pasamos un "fake event" ({target: {tagName: 'TD'}}) para no bloquear la recarga
+                cargarPerfilSiNoEditando({target: {tagName: 'TD'}}, clienteId);
+            } else {
+                alert("Error al registrar: " + data.message);
+            }
+        });
+    }
+
+    // === LÓGICA DEL MODAL DE ÓRDENES ===
+    function abrirModalNuevaOT(motoIdPredefinida = null) {
+        document.getElementById('modalNuevaOT').style.display = 'flex';
+        const selectMoto = document.getElementById('otNuevaMoto');
+        const selectMecanico = document.getElementById('otNuevoMecanico');
+
+        selectMoto.innerHTML = '<option>Cargando datos...</option>';
+        selectMecanico.innerHTML = '<option>Cargando datos...</option>';
+
+        fetch('/orden/ajax/datos-formulario/')
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                // 1. Llenar Motos
+                selectMoto.innerHTML = '<option value="">-- Seleccione Vehículo --</option>';
+                res.data.motos.forEach(m => {
+                    const selected = (motoIdPredefinida == m.id) ? 'selected' : '';
+                    selectMoto.innerHTML += `<option value="${m.id}" ${selected}>${m.patente} -${m.marca}</option>`;
+                });
+                
+                // Magia UX: Si abrimos el modal desde el perfil de una moto, bloqueamos el select 
+                // para que no se equivoquen asignándole la OT a otra moto.
+                selectMoto.disabled = motoIdPredefinida ? true : false;
+
+                // 2. Llenar Mecánicos
+                selectMecanico.innerHTML = '<option value="">-- Asignar a Mecánico --</option>';
+                res.data.mecanicos.forEach(m => {
+                    selectMecanico.innerHTML += `<option value="${m.id}">${m.nombre}</option>`;
+                });
+            }
+        });
+    }
+
+    function cerrarModalNuevaOT() { document.getElementById('modalNuevaOT').style.display = 'none'; }
+
+    function guardarNuevaOT() {
+        const motoId = document.getElementById('otNuevaMoto').value;
+        const mecanicoId = document.getElementById('otNuevoMecanico').value;
+        const km = document.getElementById('otNuevoKm').value;
+        const falla = document.getElementById('otNuevaFalla').value;
+
+        if(!motoId || !mecanicoId || !km || !falla) { alert("Completa todos los campos para iniciar la OT."); return; }
+
+        fetch(`/orden/ajax/nueva/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+            body: JSON.stringify({ moto_id: motoId, mecanico_id: mecanicoId, km: km, falla: falla })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                // Redirigimos automáticamente a la pantalla de trabajo (SPA total)
+                window.location.href = data.url;
+            } else {
+                alert("Error: " + data.message);
+            }
+        });
+    }
+
+</script>
+{% endblock %}

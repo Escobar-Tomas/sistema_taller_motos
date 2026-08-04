@@ -1,0 +1,297 @@
+{% extends 'base.html' %}
+{% block title %}Directorio de Motocicletas{% endblock %}
+
+{% block content %}
+<div style="display: flex; gap: 20px; height: 80vh;">
+
+    <!-- PANEL IZQUIERDO: Buscador y Tabla -->
+    <div style="flex: 1; background-color: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 style="margin: 0;">Motocicletas Registradas</h2>
+            <button onclick="abrirModal('modalMoto')" style="background-color: #8b5cf6; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer;">
+                + Nueva Moto
+            </button>
+        </div>
+
+        <input type="text" id="buscadorMotos" onkeyup="filtrarTabla()" placeholder="Buscar por patente, marca o dueño..." style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+
+        <table style="width: 100%; border-collapse: collapse;" id="tablaMotos">
+            <thead>
+                <tr style="background-color: #f8fafc; text-align: left;">
+                    <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Patente</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Marca / Modelo</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #e2e8f0;">Dueño</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #e2e8f0; text-align: center;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for moto in motos %}
+                <tr id="fila-{{ moto.id }}" style="border-bottom: 1px solid #e2e8f0; cursor: pointer; transition: background-color 0.2s;" class="fila-moto" onclick="cargarPerfilMoto(event, '{{ moto.id }}')">
+                    <td style="padding: 10px; font-weight: bold;" class="patente-col">{{ moto.dominio_patente }}</td>
+                    <td style="padding: 10px;" class="marca-col">{{ moto.marca_modelo }}</td>
+                    <td style="padding: 10px;" class="dueno-col">{{ moto.cliente_actual.nombre_completo }}</td>
+                    <td style="padding: 10px; text-align: center;">
+                        <button onclick="event.stopPropagation(); abrirModalEditar('{{ moto.id }}', '{{ moto.dominio_patente }}', '{{ moto.marca_modelo }}', '{{ moto.anio }}', '{{ moto.kilometraje_actual }}', '{{ moto.cliente_actual.id }}')" style="background-color: #f59e0b; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em; margin-right: 5px;">Editar</button>
+                        <button onclick="event.stopPropagation(); borrarMoto('{{ moto.id }}')" style="background-color: #ef4444; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em;">Borrar</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- PANEL DERECHO: Perfil de la Moto -->
+    <div id="panelPerfil" style="flex: 1; background-color: #f8fafc; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; display: none;">
+        <div style="border-bottom: 2px solid #cbd5e1; padding-bottom: 15px; margin-bottom: 20px;">
+            <h2 id="perfilPatente" style="margin: 0 0 5px 0; color: #1e293b;">Patente</h2>
+            <p id="perfilMarca" style="margin: 0; color: #64748b; font-size: 1.1em; font-weight: bold;">Marca</p>
+            <p style="margin: 5px 0 0 0; color: #475569; font-size: 0.9em;">Año: <span id="perfilAnio"></span> | Km: <span id="perfilKm"></span></p>
+        </div>
+
+        <h3 style="color: #475569;">👤 Propietario</h3>
+        <div style="background-color: white; padding: 15px; border-radius: 4px; border: 1px solid #cbd5e1; margin-bottom: 20px;">
+            <p style="margin: 0 0 5px 0;"><strong>Nombre:</strong> <span id="perfilDuenoNombre"></span></p>
+            <p style="margin: 0;"><strong>Teléfono:</strong> <span id="perfilDuenoTel"></span></p>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h3 style="color: #475569; margin: 0;">🛠️ Historial de Reparaciones</h3>
+            <!-- El botón inicia oculto y se activa al cargar el perfil -->
+            <button id="btnAtajoOTMoto" style="background-color: #3b82f6; color: white; border: none; padding: 4px 10px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 0.8em; display: none;">+ Iniciar Orden</button>
+        </div>
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="background-color: #e2e8f0; text-align: left; font-size: 0.9em;">
+                    <th style="padding: 6px;">Nº OT</th>
+                    <th style="padding: 6px;">Fecha</th>
+                    <th style="padding: 6px;">Estado</th>
+                    <th style="padding: 6px;">Total</th>
+                </tr>
+            </thead>
+            <tbody id="listaOrdenes" style="font-size: 0.9em;"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- MODAL CREAR / EDITAR MOTO -->
+<div id="modalMoto" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.7); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background-color: white; padding: 30px; border-radius: 8px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        <h3 id="modalTitulo" style="margin-top: 0;">Registrar Motocicleta</h3>
+        
+        <input type="hidden" id="motoIdActual"> <!-- Usado solo para editar -->
+
+        <label style="font-size: 0.85em; font-weight: bold; color: #475569;">Dueño / Cliente:</label>
+        <select id="motoCliente" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+            <option value="">-- Seleccione un Dueño --</option>
+            {% for cliente in clientes %}
+                <option value="{{ cliente.id }}">{{ cliente.nombre_completo }}</option>
+            {% endfor %}
+        </select>
+        
+        <input type="text" id="motoPatente" placeholder="Patente (Ej: A123BCD)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <input type="text" id="motoMarca" placeholder="Marca y Modelo" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <input type="number" id="motoAnio" placeholder="Año" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <input type="number" id="motoKm" placeholder="Kilometraje Actual" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button onclick="cerrarModal('modalMoto')" style="padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;">Cancelar</button>
+            <button onclick="guardarMoto()" style="background-color: #8b5cf6; color: white; padding: 8px 16px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL UNIVERSAL: NUEVA ORDEN DE TRABAJO -->
+<div id="modalNuevaOT" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.7); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background-color: white; padding: 30px; border-radius: 8px; width: 100%; max-width: 450px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        <h3 style="margin-top: 0;">Iniciar Orden de Trabajo</h3>
+        
+        <label style="font-size: 0.85em; font-weight: bold; color: #475569;">Motocicleta:</label>
+        <select id="otNuevaMoto" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;"></select>
+
+        <label style="font-size: 0.85em; font-weight: bold; color: #475569;">Mecánico Asignado:</label>
+        <select id="otNuevoMecanico" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;"></select>
+        
+        <input type="number" id="otNuevoKm" placeholder="Kilometraje de Ingreso" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box;">
+        <textarea id="otNuevaFalla" placeholder="Falla reportada por el cliente..." rows="3" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; resize: none;"></textarea>
+        
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button onclick="cerrarModalNuevaOT()" style="padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;">Cancelar</button>
+            <button onclick="guardarNuevaOT()" style="background-color: #3b82f6; color: white; padding: 8px 16px; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Crear OT y Abrir</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const csrfToken = '{{ csrf_token }}';
+
+    // 1. Buscador global
+    function filtrarTabla() {
+        const input = document.getElementById("buscadorMotos").value.toLowerCase();
+        const filas = document.querySelectorAll(".fila-moto");
+        
+        filas.forEach(fila => {
+            const patente = fila.querySelector(".patente-col").innerText.toLowerCase();
+            const marca = fila.querySelector(".marca-col").innerText.toLowerCase();
+            const dueno = fila.querySelector(".dueno-col").innerText.toLowerCase();
+            fila.style.display = (patente.includes(input) || marca.includes(input) || dueno.includes(input)) ? "" : "none";
+        });
+    }
+
+    // 2. Modales
+    function abrirModal(id) {
+        document.getElementById('modalTitulo').innerText = "Registrar Motocicleta";
+        document.getElementById('motoIdActual').value = ""; // Limpiamos ID
+        document.getElementById(id).style.display = 'flex';
+    }
+    function cerrarModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    function abrirModalEditar(id, patente, marca, anio, km, clienteId) {
+        document.getElementById('modalTitulo').innerText = "Editar Motocicleta";
+        document.getElementById('motoIdActual').value = id;
+        document.getElementById('motoPatente').value = patente;
+        document.getElementById('motoMarca').value = marca;
+        document.getElementById('motoAnio').value = anio;
+        document.getElementById('motoKm').value = km;
+        document.getElementById('motoCliente').value = clienteId;
+        
+        document.getElementById('modalMoto').style.display = 'flex';
+    }
+
+    // 3. Guardar (Crea o Edita dependiendo del motoIdActual)
+    function guardarMoto() {
+        const idActual = document.getElementById('motoIdActual').value;
+        const clienteId = document.getElementById('motoCliente').value;
+        const patente = document.getElementById('motoPatente').value;
+        const marca = document.getElementById('motoMarca').value;
+        const anio = document.getElementById('motoAnio').value;
+        const km = document.getElementById('motoKm').value;
+
+        if(!clienteId || !patente || !marca || !anio || !km) { alert("Completa todos los datos"); return; }
+
+        const url = idActual ? `/motos/${idActual}/editar/` : `/moto/ajax/nueva/`;
+        
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ 
+                cliente_id: clienteId, dominio_patente: patente, 
+                marca_modelo: marca, anio: anio, kilometraje_actual: km 
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                location.reload(); 
+            } else {
+                alert("Error: " + data.message);
+            }
+        });
+    }
+
+    // 4. Perfil de Moto
+    function cargarPerfilMoto(event, motoId) {
+        if (event.target.tagName === 'BUTTON') return;
+        
+        document.getElementById('panelPerfil').style.display = 'block';
+        document.getElementById('perfilPatente').innerText = 'Cargando...';
+        document.getElementById('listaOrdenes').innerHTML = '';
+        document.getElementById('btnAtajoOTMoto').style.display = 'block';
+        document.getElementById('btnAtajoOTMoto').onclick = () => abrirModalNuevaOT(motoId);
+
+        fetch(`/motos/${motoId}/perfil/`)
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                const data = res.data;
+                document.getElementById('perfilPatente').innerText = data.patente;
+                document.getElementById('perfilMarca').innerText = data.marca;
+                document.getElementById('perfilAnio').innerText = data.anio;
+                document.getElementById('perfilKm').innerText = data.km + ' km';
+                document.getElementById('perfilDuenoNombre').innerText = data.cliente;
+                document.getElementById('perfilDuenoTel').innerText = data.cliente_tel;
+
+                data.ordenes.forEach(ot => {
+                    document.getElementById('listaOrdenes').innerHTML += `<tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 6px;">#${ot.id}</td><td style="padding: 6px;">${ot.fecha}</td><td style="padding: 6px;">${ot.estado}</td><td style="padding: 6px; font-weight: bold;">$${ot.total}</td></tr>`;
+                });
+            }
+        });
+    }
+
+    // 5. Borrado
+    function borrarMoto(motoId) {
+        if(confirm("¿Seguro que deseas dar de baja esta motocicleta?")) {
+            fetch(`/motos/${motoId}/borrar/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    location.reload(); 
+                }
+            });
+        }
+    }
+
+    // === LÓGICA DEL MODAL DE ÓRDENES ===
+    function abrirModalNuevaOT(motoIdPredefinida = null) {
+        document.getElementById('modalNuevaOT').style.display = 'flex';
+        const selectMoto = document.getElementById('otNuevaMoto');
+        const selectMecanico = document.getElementById('otNuevoMecanico');
+
+        selectMoto.innerHTML = '<option>Cargando datos...</option>';
+        selectMecanico.innerHTML = '<option>Cargando datos...</option>';
+
+        fetch('/orden/ajax/datos-formulario/')
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                // 1. Llenar Motos
+                selectMoto.innerHTML = '<option value="">-- Seleccione Vehículo --</option>';
+                res.data.motos.forEach(m => {
+                    const selected = (motoIdPredefinida == m.id) ? 'selected' : '';
+                    selectMoto.innerHTML += `<option value="${m.id}" ${selected}>${m.patente} -${m.marca}</option>`;
+                });
+                
+                // Magia UX: Si abrimos el modal desde el perfil de una moto, bloqueamos el select 
+                // para que no se equivoquen asignándole la OT a otra moto.
+                selectMoto.disabled = motoIdPredefinida ? true : false;
+
+                // 2. Llenar Mecánicos
+                selectMecanico.innerHTML = '<option value="">-- Asignar a Mecánico --</option>';
+                res.data.mecanicos.forEach(m => {
+                    selectMecanico.innerHTML += `<option value="${m.id}">${m.nombre}</option>`;
+                });
+            }
+        });
+    }
+
+    function cerrarModalNuevaOT() { document.getElementById('modalNuevaOT').style.display = 'none'; }
+
+    function guardarNuevaOT() {
+        const motoId = document.getElementById('otNuevaMoto').value;
+        const mecanicoId = document.getElementById('otNuevoMecanico').value;
+        const km = document.getElementById('otNuevoKm').value;
+        const falla = document.getElementById('otNuevaFalla').value;
+
+        if(!motoId || !mecanicoId || !km || !falla) { alert("Completa todos los campos para iniciar la OT."); return; }
+
+        fetch(`/orden/ajax/nueva/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+            body: JSON.stringify({ moto_id: motoId, mecanico_id: mecanicoId, km: km, falla: falla })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success') {
+                // Redirigimos automáticamente a la pantalla de trabajo (SPA total)
+                window.location.href = data.url;
+            } else {
+                alert("Error: " + data.message);
+            }
+        });
+    }
+
+</script>
+{% endblock %}
